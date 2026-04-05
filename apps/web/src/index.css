@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Line-by-line viewer: theme background comes from the editor, not hljs block bg */
+.code-viewer-hl .hljs {
+  background: transparent;
+  padding: 0;
+}

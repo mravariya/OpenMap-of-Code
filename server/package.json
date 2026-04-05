@@ -1,0 +1,32 @@
+{
+  "name": "@openmap/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@openmap/ai": "workspace:*",
+    "@openmap/parser": "workspace:*",
+    "@openmap/shared": "workspace:*",
+    "adm-zip": "0.5",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "mermaid": "11",
+    "multer": "1",
+    "nanoid": "5",
+    "tar": "7"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^2.1.0",
+    "@types/node": "^25.5.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

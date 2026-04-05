@@ -1,0 +1,10 @@
+{
+  "name": "@openmap/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tauri shell — implemented in Phase 7",
+  "scripts": {
+    "dev": "node -e \"console.log('Desktop shell: Phase 7 (Tauri)')\"",
+    "build": "mkdir -p dist && echo '{\"phase\":7}' > dist/tauri-placeholder.json"
+  }
+}

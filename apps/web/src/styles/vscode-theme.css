@@ -1,0 +1,64 @@
+/* VS Code–inspired surfaces (Dark+ and Light+). Not official Microsoft assets. */
+
+.vsc-root.vsc-dark {
+  --vsc-editor-bg: #1e1e1e;
+  --vsc-sideBar-bg: #252526;
+  --vsc-sideBar-border: #2b2b2b;
+  --vsc-activityBar-bg: #333333;
+  --vsc-activityBar-fg: #cccccc;
+  --vsc-activityBar-active: #ffffff;
+  --vsc-titleBar-bg: #3c3c3c;
+  --vsc-titleBar-fg: #cccccc;
+  --vsc-panel-bg: #181818;
+  --vsc-panel-border: #2b2b2b;
+  --vsc-input-bg: #3c3c3c;
+  --vsc-input-fg: #cccccc;
+  --vsc-input-border: #3c3c3c;
+  --vsc-list-hover: #2a2d2e;
+  --vsc-list-active: #37373d;
+  --vsc-fg: #cccccc;
+  --vsc-fg-muted: #858585;
+  --vsc-fg-heading: #e0e0e0;
+  --vsc-accent: #3794ff;
+  --vsc-focus-border: #007fd4;
+  --vsc-button-bg: #0e639c;
+  --vsc-scrollbar: #424242;
+  --vsc-tab-inactive: #2d2d2d;
+  --vsc-tab-active-fg: #ffffff;
+  --vsc-extension-tile-bg: #2d2d2d;
+  --vsc-extension-tile-border: #3c3c3c;
+}
+
+.vsc-root.vsc-light {
+  --vsc-editor-bg: #ffffff;
+  --vsc-sideBar-bg: #f3f3f3;
+  --vsc-sideBar-border: #e5e5e5;
+  --vsc-activityBar-bg: #2c2c2c;
+  --vsc-activityBar-fg: #cccccc;
+  --vsc-activityBar-active: #ffffff;
+  --vsc-titleBar-bg: #dddddd;
+  --vsc-titleBar-fg: #333333;
+  --vsc-panel-bg: #f8f8f8;
+  --vsc-panel-border: #e5e5e5;
+  --vsc-input-bg: #ffffff;
+  --vsc-input-fg: #333333;
+  --vsc-input-border: #cecece;
+  --vsc-list-hover: #e8e8e8;
+  --vsc-list-active: #e4e6f1;
+  --vsc-fg: #333333;
+  --vsc-fg-muted: #6e6e6e;
+  --vsc-fg-heading: #1a1a1a;
+  --vsc-accent: #006ab1;
+  --vsc-focus-border: #0090f1;
+  --vsc-button-bg: #007acc;
+  --vsc-scrollbar: #c1c1c1;
+  --vsc-tab-inactive: #ececec;
+  --vsc-tab-active-fg: #333333;
+  --vsc-extension-tile-bg: #f3f3f3;
+  --vsc-extension-tile-border: #d0d0d0;
+}
+
+.vsc-root {
+  color: var(--vsc-fg);
+  background: var(--vsc-editor-bg);
+}

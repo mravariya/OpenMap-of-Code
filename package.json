@@ -1,0 +1,13 @@
+{
+  "name": "openmap",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo run dev --filter=@openmap/web --filter=@openmap/server",
+    "build": "turbo run build"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}
