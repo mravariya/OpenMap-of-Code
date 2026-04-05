@@ -1,25 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   fetchProjectGit,
-  type ProjectGitBranch,
-  type ProjectGitCommit,
-  type ProjectGitContributor,
+  isProjectGitFullPayload,
   type ProjectGitPayload,
 } from "../lib/api.js";
-
-function isFullGitPayload(
-  d: ProjectGitPayload,
-): d is {
-  available: true;
-  owner: string;
-  repo: string;
-  defaultRef: string;
-  commits: ProjectGitCommit[];
-  branches: ProjectGitBranch[];
-  contributors: ProjectGitContributor[];
-} {
-  return d.available === true && !("partial" in d && d.partial);
-}
 import { useProjectStore } from "../store/useProjectStore.js";
 
 function SectionTitle({ children }: { children: string }) {
@@ -100,12 +84,38 @@ export function GitSidePanel() {
               </span>
             </p>
           </div>
-        ) : isFullGitPayload(data) ? (
+        ) : isProjectGitFullPayload(data) ? (
           <div className="space-y-1 text-[11px]">
             <p className="font-mono text-[10px] text-vsc-accent">
               {data.owner}/{data.repo}
               <span className="text-vsc-muted"> @ {data.defaultRef}</span>
             </p>
+
+            {data.repoStats ? (
+              <>
+                <SectionTitle>Issues & pull requests</SectionTitle>
+                <ul className="mb-2 grid grid-cols-2 gap-x-2 gap-y-1 font-mono text-[10px] text-vsc-fg">
+                  <li>
+                    <span className="text-vsc-muted">Open issues</span> {data.repoStats.openIssues}
+                  </li>
+                  <li>
+                    <span className="text-vsc-muted">Closed issues</span> {data.repoStats.closedIssues}
+                  </li>
+                  <li>
+                    <span className="text-vsc-muted">Open PRs</span> {data.repoStats.openPullRequests}
+                  </li>
+                  <li>
+                    <span className="text-vsc-muted">Closed PRs</span> {data.repoStats.closedPullRequests}
+                  </li>
+                  <li className="col-span-2">
+                    <span className="text-vsc-muted">Merged PRs</span> {data.repoStats.mergedPullRequests}
+                  </li>
+                </ul>
+                {data.repoStatsNote ? (
+                  <p className="mb-2 text-[9px] text-amber-200/80">{data.repoStatsNote}</p>
+                ) : null}
+              </>
+            ) : null}
 
             <SectionTitle>Contributors</SectionTitle>
             <p className="mb-1 text-[10px] text-vsc-muted">

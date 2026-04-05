@@ -132,6 +132,20 @@ export type ProjectGitContributor = {
   profileUrl: string;
 };
 
+/** Counts from GitHub REST + Search APIs (`GET /api/git/:projectId`). */
+export type ProjectGithubRepoStats = {
+  stars: number;
+  forks: number;
+  watchers: number;
+  openIssues: number;
+  closedIssues: number;
+  openPullRequests: number;
+  closedPullRequests: number;
+  mergedPullRequests: number;
+  /** Same field as GitHub repo `open_issues_count` (open issues + open PRs). */
+  openIssuesAndPrsCombined: number;
+};
+
 export type ProjectGitPayload =
   | {
       available: false;
@@ -143,6 +157,9 @@ export type ProjectGitPayload =
       owner: string;
       repo: string;
       defaultRef: string;
+      /** Present when the server returns GitHub Search / repo stats (may be absent on older servers). */
+      repoStats?: ProjectGithubRepoStats;
+      repoStatsNote?: string;
       commits: ProjectGitCommit[];
       branches: ProjectGitBranch[];
       contributors: ProjectGitContributor[];
@@ -155,6 +172,16 @@ export type ProjectGitPayload =
       repo: string;
       message: string;
     };
+
+/** Successful GitHub payload (not ZIP-only, not a partial error). */
+export type ProjectGitFullPayload = Exclude<
+  Extract<ProjectGitPayload, { available: true }>,
+  { partial: true }
+>;
+
+export function isProjectGitFullPayload(d: ProjectGitPayload): d is ProjectGitFullPayload {
+  return d.available === true && !("partial" in d && d.partial);
+}
 
 export async function fetchProjectGit(projectId: string): Promise<ProjectGitPayload> {
   const res = await fetch(`${apiBase}/git/${encodeURIComponent(projectId)}`);

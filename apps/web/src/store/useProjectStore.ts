@@ -31,6 +31,9 @@ export type LeftSidebarMode = "explorer" | "search" | "understand";
 
 export type UnderstandSection = "hub" | "variables" | "functions" | "classes" | "usage";
 
+/** Bottom panel: REPL, desk, todos, and activity log — one row of tabs in the main column only. */
+export type BottomPanelTabId = "repl" | "desk_notes" | "todos" | "activity";
+
 export type SelectedEntity =
   | { kind: "function"; id: string }
   | { kind: "class"; id: string }
@@ -38,6 +41,28 @@ export type SelectedEntity =
   | { kind: "file"; id: string }
   /** Schema table / ORM model from {@link ERDiagram.entities} */
   | { kind: "er_entity"; id: string };
+
+/** One stop in the read-along strip (between editor and right panel). */
+export type ReadingGuideChunk = {
+  id: string;
+  title: string;
+  mentorSummary: string;
+  file: string;
+  startLine: number;
+  endLine: number;
+  focusFunctionId: string | null;
+  /** Call depth for visual nesting (execution map) */
+  depth?: number;
+  stepKind?:
+    | "readme"
+    | "preamble"
+    | "function"
+    | "resume"
+    | "shallow"
+    | "closure"
+    | "truncation";
+  mapStackLabel?: string;
+};
 
 const MAX_LOG = 250;
 
@@ -57,7 +82,7 @@ export type ProjectIDEState = {
   selectedEntity: SelectedEntity | null;
   codeViewer: { path: string; startLine?: number; endLine?: number } | null;
   searchQuery: string;
-  bottomPanelTab: "console" | "activity";
+  bottomPanelTab: BottomPanelTabId;
   variableTypeFilter: string;
   variableScopeFilter: "all" | "global" | "local" | "module" | "class";
   variableFileFilter: string;
@@ -81,8 +106,12 @@ export type ProjectIDEState = {
   layoutAiChatOpen: boolean;
   /** With AI on: `full` = only chat; `split` = half outline, half chat (outline must be on). */
   layoutAiChatMode: LayoutAiChatMode;
-  /** Bottom panel: console + activity. */
+  /** Bottom panel: REPL / notes / todos / activity (main column only). */
   layoutPanelOpen: boolean;
+  /** Column between editor and right sidebar: “what to read next” queue. */
+  layoutReadingGuideOpen: boolean;
+  readingGuideChunks: ReadingGuideChunk[] | null;
+  readingGuideIndex: number;
 
   setGithubUrl: (v: string) => void;
   setArchiveFile: (f: File | null) => void;
@@ -102,7 +131,7 @@ export type ProjectIDEState = {
   openCodeViewer: (path: string, startLine?: number, endLine?: number) => void;
   closeCodeViewer: () => void;
   setSearchQuery: (q: string) => void;
-  setBottomPanelTab: (t: "console" | "activity") => void;
+  setBottomPanelTab: (t: BottomPanelTabId) => void;
   setVariableFilters: (p: {
     type?: string;
     scope?: ProjectIDEState["variableScopeFilter"];
@@ -125,6 +154,12 @@ export type ProjectIDEState = {
   setLayoutContextInspectorOpen: (v: boolean) => void;
   setLayoutAiChatOpen: (v: boolean) => void;
   setLayoutAiChatMode: (m: LayoutAiChatMode) => void;
+  setLayoutReadingGuideOpen: (v: boolean) => void;
+  startReadingGuide: (chunks: ReadingGuideChunk[]) => void;
+  readingGuideNext: () => void;
+  readingGuidePrev: () => void;
+  readingGuideGoTo: (index: number) => void;
+  dismissReadingGuide: () => void;
 }
 
 
@@ -132,7 +167,25 @@ function ts(): string {
   return new Date().toLocaleTimeString([], { hour12: false });
 }
 
-export const useProjectStore = create<ProjectIDEState>((set) => ({
+function applyReadingChunk(
+  analysis: ProjectAnalysis | null,
+  c: ReadingGuideChunk,
+): Pick<
+  ProjectIDEState,
+  "codeViewer" | "selectedEntity" | "mainTab"
+> {
+  return {
+    mainTab: "code",
+    codeViewer: {
+      path: resolveCanonicalFilePath(analysis, c.file),
+      startLine: c.startLine,
+      endLine: c.endLine,
+    },
+    selectedEntity: c.focusFunctionId ? { kind: "function" as const, id: c.focusFunctionId } : null,
+  };
+}
+
+export const useProjectStore = create<ProjectIDEState>((set, get) => ({
   projectId: null,
   githubUrl: randomSampleGithubUrl(),
   archiveFile: null,
@@ -148,7 +201,7 @@ export const useProjectStore = create<ProjectIDEState>((set) => ({
   selectedEntity: null,
   codeViewer: null,
   searchQuery: "",
-  bottomPanelTab: "console",
+  bottomPanelTab: "repl",
   variableTypeFilter: "",
   variableScopeFilter: "all",
   variableFileFilter: "",
@@ -165,6 +218,9 @@ export const useProjectStore = create<ProjectIDEState>((set) => ({
   layoutAiChatOpen: false,
   layoutAiChatMode: "split",
   layoutPanelOpen: true,
+  layoutReadingGuideOpen: false,
+  readingGuideChunks: null,
+  readingGuideIndex: 0,
 
   setGithubUrl: (githubUrl) => set({ githubUrl }),
   setArchiveFile: (archiveFile) => set({ archiveFile }),
@@ -182,6 +238,9 @@ export const useProjectStore = create<ProjectIDEState>((set) => ({
       error: null,
       selectedEntity: null,
       codeViewer: null,
+      readingGuideChunks: null,
+      readingGuideIndex: 0,
+      layoutReadingGuideOpen: false,
     }),
 
   appendLog: (line) =>
@@ -208,7 +267,7 @@ export const useProjectStore = create<ProjectIDEState>((set) => ({
       selectedEntity: null,
       codeViewer: null,
       searchQuery: "",
-      bottomPanelTab: "console",
+      bottomPanelTab: "repl",
       variableTypeFilter: "",
       variableScopeFilter: "all",
       variableFileFilter: "",
@@ -225,6 +284,9 @@ export const useProjectStore = create<ProjectIDEState>((set) => ({
       layoutAiChatOpen: false,
       layoutAiChatMode: "split",
       layoutPanelOpen: true,
+      layoutReadingGuideOpen: false,
+      readingGuideChunks: null,
+      readingGuideIndex: 0,
     }),
 
   setMainTab: (mainTab) => set({ mainTab }),
@@ -279,4 +341,77 @@ export const useProjectStore = create<ProjectIDEState>((set) => ({
   setLayoutContextInspectorOpen: (layoutContextInspectorOpen) => set({ layoutContextInspectorOpen }),
   setLayoutAiChatOpen: (layoutAiChatOpen) => set({ layoutAiChatOpen }),
   setLayoutAiChatMode: (layoutAiChatMode) => set({ layoutAiChatMode }),
+
+  setLayoutReadingGuideOpen: (layoutReadingGuideOpen) => set({ layoutReadingGuideOpen }),
+
+  startReadingGuide: (chunks) => {
+    if (!chunks.length) {
+      return;
+    }
+    set((s) => {
+      const c = chunks[0]!;
+      return {
+        readingGuideChunks: chunks,
+        readingGuideIndex: 0,
+        layoutReadingGuideOpen: true,
+        layoutSecondarySidebarOpen: true,
+        layoutOutlineOpen: true,
+        ...applyReadingChunk(s.analysis, c),
+      };
+    });
+  },
+
+  readingGuideNext: () => {
+    const s = get();
+    const ch = s.readingGuideChunks;
+    if (!ch?.length) {
+      return;
+    }
+    const next = Math.min(s.readingGuideIndex + 1, ch.length - 1);
+    if (next === s.readingGuideIndex) {
+      return;
+    }
+    const c = ch[next]!;
+    set({
+      readingGuideIndex: next,
+      ...applyReadingChunk(s.analysis, c),
+    });
+  },
+
+  readingGuidePrev: () => {
+    const s = get();
+    const ch = s.readingGuideChunks;
+    if (!ch?.length) {
+      return;
+    }
+    const prev = Math.max(s.readingGuideIndex - 1, 0);
+    if (prev === s.readingGuideIndex) {
+      return;
+    }
+    const c = ch[prev]!;
+    set({
+      readingGuideIndex: prev,
+      ...applyReadingChunk(s.analysis, c),
+    });
+  },
+
+  readingGuideGoTo: (index) => {
+    const s = get();
+    const ch = s.readingGuideChunks;
+    if (!ch?.length || index < 0 || index >= ch.length) {
+      return;
+    }
+    const c = ch[index]!;
+    set({
+      readingGuideIndex: index,
+      ...applyReadingChunk(s.analysis, c),
+    });
+  },
+
+  dismissReadingGuide: () =>
+    set({
+      readingGuideChunks: null,
+      readingGuideIndex: 0,
+      layoutReadingGuideOpen: false,
+    }),
 }));

@@ -186,7 +186,7 @@ export function OverviewPanel({ analysis }: Props) {
   };
 
   return (
-    <div className="h-full overflow-y-auto text-vsc-fg">
+    <div className="h-full min-h-0 overflow-y-auto text-vsc-fg">
       <div className="mx-auto max-w-5xl px-6 py-10">
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
           <div

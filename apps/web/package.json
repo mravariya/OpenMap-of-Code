@@ -13,6 +13,7 @@
     "@openmap/shared": "workspace:*",
     "@xyflow/react": "^12.3.6",
     "highlight.js": "^11.11.1",
+    "marked": "^17.0.6",
     "mermaid": "11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

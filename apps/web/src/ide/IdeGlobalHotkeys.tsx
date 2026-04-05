@@ -18,6 +18,19 @@ export function IdeGlobalHotkeys() {
 
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
 
+      /** ⌘J / Ctrl+J — toggle bottom panel (REPL / notes / activity), like a console strip. */
+      if (key === "j" && !e.shiftKey) {
+        e.preventDefault();
+        const s = useProjectStore.getState();
+        if (s.layoutPanelOpen) {
+          s.setLayoutPanelOpen(false);
+        } else {
+          s.setBottomPanelTab("repl");
+          s.setLayoutPanelOpen(true);
+        }
+        return;
+      }
+
       if (key === "p" && !e.shiftKey) {
         e.preventDefault();
         const s = useProjectStore.getState();

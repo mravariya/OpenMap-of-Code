@@ -53,10 +53,10 @@ export const EXTENSION_VIEW_ITEMS: ExtensionViewItem[] = [
   {
     id: "execution",
     title: "Run order",
-    hint: "Call waves from an entry function",
+    hint: "Guided intern walkthrough + call waves from an entry",
     Icon: IconPlayRun,
     needsAnalysis: true,
-    keywords: ["entry", "main", "calls", "runtime"],
+    keywords: ["entry", "main", "calls", "runtime", "walkthrough", "intern", "teach", "trace", "mentor"],
   },
   {
     id: "er",

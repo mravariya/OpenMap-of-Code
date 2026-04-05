@@ -2,6 +2,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ERDiagram } from "../er/ERDiagram.js";
 import { ReplConsole } from "../console/ReplConsole.js";
+import { DeskNotesTodos } from "../desk/DeskNotesTodos.js";
 import { ReplHelpPanel } from "../panels/ReplHelpPanel.js";
 import type { ReplSessionBridge } from "../../lib/replBindings.js";
 import {
@@ -27,11 +28,12 @@ import { OverviewPanel } from "../../ide/OverviewPanel.js";
 import { SymbolsOutlinePanel } from "../../ide/SymbolsOutlinePanel.js";
 import { TopGlobalSearchBar } from "../../ide/TopGlobalSearchBar.js";
 import { UnderstandPanel } from "../../ide/UnderstandPanel.js";
+import { ReadingGuideColumn } from "../../ide/ReadingGuideColumn.js";
 import { ReadingGuidePanel } from "../../ide/ReadingGuidePanel.js";
 import { StatisticsPanel } from "../../ide/StatisticsPanel.js";
 import { VscodeActivityBar } from "../../ide/VscodeActivityBar.js";
 import { ClassesTable, FunctionsTable, VariablesTable } from "../../ide/entityTables.js";
-import { useProjectStore } from "../../store/useProjectStore.js";
+import { useProjectStore, type BottomPanelTabId } from "../../store/useProjectStore.js";
 
 function emptyBridge(): ReplSessionBridge {
   return {
@@ -45,8 +47,21 @@ function emptyBridge(): ReplSessionBridge {
   };
 }
 
-const MIN_CONSOLE = 100;
-const DEFAULT_CONSOLE = 220;
+/** Minimum height when dragging the bottom panel (px). */
+const MIN_BOTTOM_PANEL_PX = 100;
+/** Default fraction of viewport height for the bottom panel (REPL / notes / activity). */
+const DEFAULT_BOTTOM_PANEL_VH_FRACTION = 0.15;
+/** Maximum fraction of viewport height the user can drag the panel to. */
+const MAX_BOTTOM_PANEL_VH_FRACTION = 0.55;
+
+function defaultBottomPanelHeightPx(): number {
+  if (typeof window === "undefined") {
+    return MIN_BOTTOM_PANEL_PX;
+  }
+  const fromPercent = Math.round(window.innerHeight * DEFAULT_BOTTOM_PANEL_VH_FRACTION);
+  const capped = Math.min(fromPercent, window.innerHeight * MAX_BOTTOM_PANEL_VH_FRACTION);
+  return Math.max(MIN_BOTTOM_PANEL_PX, capped);
+}
 
 type Props = {
   onOpenSettings?: () => void;
@@ -67,9 +82,11 @@ export function SpyderIDE({ onOpenSettings }: Props) {
   const layoutAiChatOpen = useProjectStore((s) => s.layoutAiChatOpen);
   const layoutAiChatMode = useProjectStore((s) => s.layoutAiChatMode);
   const layoutPanelOpen = useProjectStore((s) => s.layoutPanelOpen);
+  const setLayoutPanelOpen = useProjectStore((s) => s.setLayoutPanelOpen);
   const vscodeTheme = useProjectStore((s) => s.vscodeTheme);
+  const readingGuideChunks = useProjectStore((s) => s.readingGuideChunks);
 
-  const [consoleHeight, setConsoleHeight] = useState(DEFAULT_CONSOLE);
+  const [consoleHeight, setConsoleHeight] = useState(defaultBottomPanelHeightPx);
   const dragRef = useRef<{ startY: number; startH: number } | null>(null);
   const bridgeRef = useRef<ReplSessionBridge>(emptyBridge());
 
@@ -113,7 +130,10 @@ export function SpyderIDE({ onOpenSettings }: Props) {
       return;
     }
     const delta = e.clientY - d.startY;
-    const next = Math.max(MIN_CONSOLE, Math.min(d.startH - delta, window.innerHeight * 0.55));
+    const next = Math.max(
+      MIN_BOTTOM_PANEL_PX,
+      Math.min(d.startH - delta, window.innerHeight * MAX_BOTTOM_PANEL_VH_FRACTION),
+    );
     setConsoleHeight(next);
   }, []);
 
@@ -130,6 +150,18 @@ export function SpyderIDE({ onOpenSettings }: Props) {
     window.addEventListener("mouseup", endDrag);
   };
 
+  const onBottomTabClick = useCallback(
+    (id: BottomPanelTabId) => {
+      if (layoutPanelOpen && bottomPanelTab === id) {
+        setLayoutPanelOpen(false);
+      } else {
+        setBottomPanelTab(id);
+        setLayoutPanelOpen(true);
+      }
+    },
+    [layoutPanelOpen, bottomPanelTab, setBottomPanelTab, setLayoutPanelOpen],
+  );
+
   const centerContent = () => {
     if (mainTab === "docs") {
       return <GitBookDocsPanel />;
@@ -138,11 +170,11 @@ export function SpyderIDE({ onOpenSettings }: Props) {
       return <OverviewPanel analysis={analysis} />;
     }
     if (mainTab === "reading_guide") {
-      return <ReadingGuidePanel />;
+      return <ReadingGuidePanel analysis={analysis} />;
     }
     if (!analysis) {
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-sm text-vsc-muted">
+        <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 overflow-y-auto p-8 text-center text-sm text-vsc-muted">
           <p>
             Open <strong className="text-vsc-heading">Extensions</strong> in the activity bar, choose{" "}
             <strong className="text-vsc-heading">Home</strong>, then import a GitHub URL or ZIP. You can also use Explorer, Search, and Git from the activity bar.
@@ -168,7 +200,7 @@ export function SpyderIDE({ onOpenSettings }: Props) {
         return <UnderstandPanel analysis={analysis} />;
       case "er":
         return (
-          <div className="h-full overflow-y-auto p-4">
+          <div className="h-full min-h-0 overflow-y-auto p-4">
             <ERDiagram
               mermaidSyntax={erDiagram?.mermaidSyntax ?? ""}
               model={erDiagram}
@@ -184,7 +216,7 @@ export function SpyderIDE({ onOpenSettings }: Props) {
         return <StatisticsPanel analysis={analysis} />;
       case "advanced_json":
         return (
-          <pre className="h-full overflow-auto p-4 font-mono text-[10px] leading-relaxed text-vsc-muted">
+          <pre className="h-full min-h-0 overflow-auto p-4 font-mono text-[10px] leading-relaxed text-vsc-muted">
             {JSON.stringify(analysis, null, 2)}
           </pre>
         );
@@ -198,7 +230,7 @@ export function SpyderIDE({ onOpenSettings }: Props) {
   const themeClass = vscodeTheme === "light" ? "vsc-light" : "vsc-dark";
 
   return (
-    <div className={`vsc-root flex h-screen min-h-0 flex-col ${themeClass}`}>
+    <div className={`vsc-root flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${themeClass}`}>
       <IdeGlobalHotkeys />
       <header className="flex h-9 shrink-0 items-center gap-3 border-b border-vsc-border bg-vsc-titleBar px-2 text-[var(--vsc-titleBar-fg)]">
         <span className="shrink-0 select-none text-[13px] font-semibold">OpenMap of Code</span>
@@ -221,6 +253,7 @@ export function SpyderIDE({ onOpenSettings }: Props) {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 overflow-hidden">
               <div className="min-h-0 min-w-0 flex-1 overflow-hidden bg-vsc-editor">{centerContent()}</div>
+              {readingGuideChunks && readingGuideChunks.length > 0 ? <ReadingGuideColumn /> : null}
               {layoutSecondarySidebarOpen ? (
                 <aside
                   className={`flex shrink-0 flex-col border-l border-vsc-border bg-vsc-sideBar min-h-0 ${
@@ -273,52 +306,72 @@ export function SpyderIDE({ onOpenSettings }: Props) {
                 </aside>
               ) : null}
             </div>
+
+            <div
+              className="flex shrink-0 flex-wrap border-t border-vsc-border bg-vsc-sideBar"
+              role="tablist"
+              aria-label="Bottom panel"
+            >
+              {(
+                [
+                  ["repl", "REPL"],
+                  ["desk_notes", "Desk notes"],
+                  ["todos", "Todos"],
+                  ["activity", "Activity / status"],
+                ] as const
+              ).map(([id, label]) => {
+                const selected = bottomPanelTab === id && layoutPanelOpen;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    title={selected ? "Click again to hide panel" : "Show panel"}
+                    onClick={() => onBottomTabClick(id)}
+                    className={
+                      selected
+                        ? "border-b-2 border-vsc-accent px-3 py-1.5 text-[11px] text-vsc-accent sm:px-4"
+                        : bottomPanelTab === id
+                          ? "border-b-2 border-transparent px-3 py-1.5 text-[11px] text-vsc-muted opacity-80 hover:text-vsc-fg sm:px-4"
+                          : "border-b-2 border-transparent px-3 py-1.5 text-[11px] text-vsc-muted hover:text-vsc-fg sm:px-4"
+                    }
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {layoutPanelOpen ? (
+              <>
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  onMouseDown={startDrag}
+                  className="h-1.5 shrink-0 cursor-row-resize border-y border-vsc-border bg-vsc-panel hover:opacity-90"
+                />
+
+                <div
+                  className="flex shrink-0 flex-col overflow-hidden border-t border-vsc-border bg-vsc-panel"
+                  style={{ height: consoleHeight }}
+                >
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    {bottomPanelTab === "repl" ? (
+                      <ReplConsole bridgeRef={bridgeRef} />
+                    ) : bottomPanelTab === "desk_notes" ? (
+                      <DeskNotesTodos view="notes" />
+                    ) : bottomPanelTab === "todos" ? (
+                      <DeskNotesTodos view="todos" />
+                    ) : (
+                      <ActivityLogPanel />
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : null}
           </div>
         </div>
-
-        {layoutPanelOpen ? (
-          <>
-            <div
-              role="separator"
-              aria-orientation="horizontal"
-              onMouseDown={startDrag}
-              className="h-1.5 shrink-0 cursor-row-resize border-y border-vsc-border bg-vsc-panel hover:opacity-90"
-            />
-
-            <div
-              className="flex shrink-0 flex-col overflow-hidden border-t border-vsc-border bg-vsc-panel"
-              style={{ height: consoleHeight }}
-            >
-              <div className="flex shrink-0 border-b border-vsc-border bg-vsc-sideBar">
-                <button
-                  type="button"
-                  onClick={() => setBottomPanelTab("console")}
-                  className={
-                    bottomPanelTab === "console"
-                      ? "border-b-2 border-vsc-accent px-4 py-1.5 text-[11px] text-vsc-accent"
-                      : "border-b-2 border-transparent px-4 py-1.5 text-[11px] text-vsc-muted hover:text-vsc-fg"
-                  }
-                >
-                  Console
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBottomPanelTab("activity")}
-                  className={
-                    bottomPanelTab === "activity"
-                      ? "border-b-2 border-vsc-accent px-4 py-1.5 text-[11px] text-vsc-accent"
-                      : "border-b-2 border-transparent px-4 py-1.5 text-[11px] text-vsc-muted hover:text-vsc-fg"
-                  }
-                >
-                  Activity / status
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-hidden">
-                {bottomPanelTab === "console" ? <ReplConsole bridgeRef={bridgeRef} /> : <ActivityLogPanel />}
-              </div>
-            </div>
-          </>
-        ) : null}
       </div>
     </div>
   );

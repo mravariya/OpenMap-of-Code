@@ -126,8 +126,8 @@ export function ReplConsole({ bridgeRef }: Props) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-slate-700 bg-slate-950">
-      <div className="flex items-center justify-between border-b border-slate-800 px-2 py-1">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-slate-950">
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-2 py-1">
         <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
           Console / REPL
         </span>
@@ -141,7 +141,7 @@ export function ReplConsole({ bridgeRef }: Props) {
       </div>
       <div
         ref={outRef}
-        className="min-h-0 flex-1 overflow-y-auto px-2 py-1 font-mono text-[11px] leading-relaxed"
+        className="max-h-[42%] min-h-0 shrink-0 overflow-y-auto px-2 py-1 font-mono text-[11px] leading-relaxed"
       >
         {lines.map((line, i) => (
           <div
@@ -161,15 +161,15 @@ export function ReplConsole({ bridgeRef }: Props) {
           </div>
         ))}
       </div>
-      <div className="border-t border-slate-800 p-2">
+      <div className="flex min-h-0 flex-1 flex-col border-t border-slate-800 p-2">
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="await openmap.status()  —  Shift+Enter newline"
-          rows={3}
+          rows={2}
           spellCheck={false}
-          className="w-full resize-y rounded border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[12px] text-slate-100 placeholder:text-slate-600 focus:border-sky-600 focus:outline-none"
+          className="min-h-[3rem] w-full flex-1 resize-y rounded border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[12px] text-slate-100 placeholder:text-slate-600 focus:border-sky-600 focus:outline-none"
         />
       </div>
     </div>

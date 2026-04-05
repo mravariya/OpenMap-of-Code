@@ -42,6 +42,95 @@ type GhContributor = {
   html_url?: string;
 };
 
+type GhRepo = {
+  stargazers_count?: number;
+  forks_count?: number;
+  subscribers_count?: number;
+  watchers_count?: number;
+  open_issues_count?: number;
+};
+
+type GhSearchResult = { total_count?: number; incomplete_results?: boolean };
+
+/** GitHub Search API: total hits for `repo:owner/name …` (per_page=1 to save payload). */
+async function ghSearchIssuesTotal(repoSpec: string, qualifiers: string): Promise<number> {
+  const q = `repo:${repoSpec} ${qualifiers}`.trim();
+  const path = `/search/issues?q=${encodeURIComponent(q)}&per_page=1`;
+  const j = (await ghFetchJson(path)) as GhSearchResult;
+  return typeof j.total_count === "number" ? j.total_count : 0;
+}
+
+type ProjectGithubRepoStats = {
+  stars: number;
+  forks: number;
+  watchers: number;
+  openIssues: number;
+  closedIssues: number;
+  openPullRequests: number;
+  closedPullRequests: number;
+  mergedPullRequests: number;
+  /** GitHub’s combined open issues + open PRs (from repo object); search counts above split issues vs PRs. */
+  openIssuesAndPrsCombined: number;
+};
+
+async function loadGithubRepoStats(owner: string, repo: string): Promise<{
+  stats: ProjectGithubRepoStats;
+  searchIncomplete: boolean;
+}> {
+  const repoSpec = `${owner}/${repo}`;
+  const repoPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  let searchIncomplete = false;
+
+  const runSearch = async (qualifiers: string): Promise<number | null> => {
+    try {
+      return await ghSearchIssuesTotal(repoSpec, qualifiers);
+    } catch {
+      searchIncomplete = true;
+      return null;
+    }
+  };
+
+  let repoMeta: GhRepo = {};
+  try {
+    repoMeta = (await ghFetchJson(repoPath)) as GhRepo;
+  } catch {
+    /* repo meta optional if search still works */
+  }
+
+  const [openIssues, closedIssues, openPrs, closedPrs, mergedPrs] = await Promise.all([
+    runSearch("type:issue state:open"),
+    runSearch("type:issue state:closed"),
+    runSearch("type:pr is:open"),
+    runSearch("type:pr state:closed"),
+    runSearch("type:pr is:merged"),
+  ]);
+
+  const stars = typeof repoMeta.stargazers_count === "number" ? repoMeta.stargazers_count : 0;
+  const forks = typeof repoMeta.forks_count === "number" ? repoMeta.forks_count : 0;
+  const watchers =
+    typeof repoMeta.subscribers_count === "number"
+      ? repoMeta.subscribers_count
+      : typeof repoMeta.watchers_count === "number"
+        ? repoMeta.watchers_count
+        : 0;
+  const openCombined =
+    typeof repoMeta.open_issues_count === "number" ? repoMeta.open_issues_count : (openIssues ?? 0) + (openPrs ?? 0);
+
+  const stats: ProjectGithubRepoStats = {
+    stars,
+    forks,
+    watchers,
+    openIssues: openIssues ?? 0,
+    closedIssues: closedIssues ?? 0,
+    openPullRequests: openPrs ?? 0,
+    closedPullRequests: closedPrs ?? 0,
+    mergedPullRequests: mergedPrs ?? 0,
+    openIssuesAndPrsCombined: openCombined,
+  };
+
+  return { stats, searchIncomplete };
+}
+
 /**
  * `GET /api/git/:projectId` — commits, branches, contributors from GitHub (GitHub-ingested projects only).
  */
@@ -72,11 +161,23 @@ gitRouter.get("/:projectId", async (req: Request, res: Response) => {
     const branches = Array.isArray(branchesRaw) ? (branchesRaw as GhBranch[]) : [];
     const contributors = Array.isArray(contributorsRaw) ? (contributorsRaw as GhContributor[]) : [];
 
+    const { stats: repoStats, searchIncomplete: repoStatsSearchIncomplete } = await loadGithubRepoStats(
+      src.owner,
+      src.repo,
+    );
+
     res.json({
       available: true,
       owner: src.owner,
       repo: src.repo,
       defaultRef: src.defaultRef,
+      repoStats,
+      ...(repoStatsSearchIncomplete
+        ? {
+            repoStatsNote:
+              "Some GitHub Search totals may be incomplete (rate limit). Set GITHUB_TOKEN on the server for higher limits.",
+          }
+        : {}),
       commits: commits.map((c) => {
         const msg = (c.commit?.message ?? "").split("\n")[0] ?? "";
         return {

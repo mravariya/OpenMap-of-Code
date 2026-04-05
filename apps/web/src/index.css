@@ -2,6 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+/* VS Code–style shell: one viewport, no document scroll — only panes scroll inside. */
+@layer base {
+  html {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  #root {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 /* Line-by-line viewer: theme background comes from the editor, not hljs block bg */
 .code-viewer-hl .hljs {
   background: transparent;

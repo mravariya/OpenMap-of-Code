@@ -1,11 +1,49 @@
 import type { ProjectAnalysis, SupportedLanguage } from "@openmap/shared";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { fetchProjectGit, isProjectGitFullPayload, type ProjectGitPayload } from "../lib/api.js";
+import { useProjectStore } from "../store/useProjectStore.js";
 
 type Props = {
   analysis: ProjectAnalysis;
 };
 
 export function StatisticsPanel({ analysis }: Props) {
+  const projectId = useProjectStore((s) => s.projectId);
+  const [gitPayload, setGitPayload] = useState<ProjectGitPayload | null>(null);
+  const [gitLoading, setGitLoading] = useState(false);
+  const [gitErr, setGitErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!projectId) {
+      setGitPayload(null);
+      setGitErr(null);
+      return;
+    }
+    let cancelled = false;
+    setGitLoading(true);
+    setGitErr(null);
+    void (async () => {
+      try {
+        const d = await fetchProjectGit(projectId);
+        if (!cancelled) {
+          setGitPayload(d);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setGitPayload(null);
+          setGitErr(e instanceof Error ? e.message : String(e));
+        }
+      } finally {
+        if (!cancelled) {
+          setGitLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   const stats = useMemo(() => {
     const files = Object.values(analysis.files);
     const totalLines = files.reduce((s, f) => s + f.lineCount, 0);
@@ -43,15 +81,109 @@ export function StatisticsPanel({ analysis }: Props) {
     };
   }, [analysis]);
 
+  const gh =
+    gitPayload !== null && isProjectGitFullPayload(gitPayload) ? gitPayload : null;
+  const repoStats = gh?.repoStats;
+  const ghBase = gh ? `https://github.com/${gh.owner}/${gh.repo}` : null;
+
   return (
     <div className="h-full overflow-y-auto p-4 text-vsc-fg">
       <h2 className="text-sm font-semibold text-vsc-heading">Project statistics</h2>
       <p className="mt-1 text-[11px] text-vsc-muted">
-        Derived from the indexed snapshot. Git history, linter errors, and test results are not wired yet — those rows
-        show “n/a” until we add server support.
+        Code metrics come from the indexed snapshot. GitHub issue and PR counts are loaded live for projects imported via
+        a GitHub URL (same data as the Git sidebar).
       </p>
 
-      <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="mt-4">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-vsc-muted">GitHub repository</h3>
+        {!projectId ? (
+          <p className="mt-2 text-[11px] text-vsc-muted">Import a project to load GitHub stats.</p>
+        ) : gitLoading ? (
+          <p className="mt-2 text-[11px] text-vsc-muted">Loading GitHub metadata…</p>
+        ) : gitErr ? (
+          <p className="mt-2 text-[11px] text-red-400">{gitErr}</p>
+        ) : gitPayload?.available === false ? (
+          <p className="mt-2 text-[11px] leading-relaxed text-vsc-muted">{gitPayload.message}</p>
+        ) : gitPayload?.available === true && "partial" in gitPayload && gitPayload.partial ? (
+          <p className="mt-2 text-[11px] leading-relaxed text-vsc-muted">{gitPayload.message}</p>
+        ) : gh && ghBase ? (
+          <>
+            {gh.repoStatsNote ? (
+              <p className="mt-2 rounded border border-amber-900/40 bg-amber-950/20 p-2 text-[10px] text-amber-200/90">
+                {gh.repoStatsNote}
+              </p>
+            ) : null}
+            <div className="mt-2 flex flex-wrap gap-2 text-[10px]">
+              <a
+                href={ghBase}
+                target="_blank"
+                rel="noreferrer"
+                className="text-vsc-accent underline-offset-2 hover:underline"
+              >
+                Repository
+              </a>
+              <span className="text-vsc-border">·</span>
+              <a
+                href={`${ghBase}/issues`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-vsc-accent underline-offset-2 hover:underline"
+              >
+                Issues
+              </a>
+              <span className="text-vsc-border">·</span>
+              <a
+                href={`${ghBase}/pulls`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-vsc-accent underline-offset-2 hover:underline"
+              >
+                Pull requests
+              </a>
+            </div>
+            {repoStats ? (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <StatCard label="Open issues" value={repoStats.openIssues.toLocaleString()} />
+                <StatCard label="Closed issues" value={repoStats.closedIssues.toLocaleString()} />
+                <StatCard label="Open pull requests" value={repoStats.openPullRequests.toLocaleString()} />
+                <StatCard label="Closed pull requests" value={repoStats.closedPullRequests.toLocaleString()} />
+                <StatCard
+                  label="Merged pull requests"
+                  value={repoStats.mergedPullRequests.toLocaleString()}
+                  hint="Subset of closed PRs"
+                />
+                <StatCard
+                  label="Open issues + PRs (GitHub)"
+                  value={repoStats.openIssuesAndPrsCombined.toLocaleString()}
+                  hint="Matches repo open issue count"
+                />
+                <StatCard label="Stars" value={repoStats.stars.toLocaleString()} />
+                <StatCard label="Forks" value={repoStats.forks.toLocaleString()} />
+                <StatCard label="Watchers" value={repoStats.watchers.toLocaleString()} />
+                <StatCard
+                  label="Recent commits loaded"
+                  value={gh.commits.length.toLocaleString()}
+                  hint="Up to 50 from API"
+                />
+                <StatCard label="Branches loaded" value={gh.branches.length.toLocaleString()} hint="Up to 100" />
+                <StatCard
+                  label="Contributors loaded"
+                  value={gh.contributors.length.toLocaleString()}
+                  hint="Up to 100"
+                />
+              </div>
+            ) : (
+              <p className="mt-2 text-[11px] text-vsc-muted">
+                GitHub connected, but issue/PR counts were not returned (update the server). Quick links above still work.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-[11px] text-vsc-muted">No GitHub metadata in this response.</p>
+        )}
+      </section>
+
+      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Total lines (indexed)" value={stats.totalLines.toLocaleString()} />
         <StatCard label="Files" value={stats.totalFiles.toLocaleString()} />
         <StatCard label="Avg lines / file" value={stats.avgLinesPerFile.toFixed(1)} />
@@ -60,8 +192,7 @@ export function StatisticsPanel({ analysis }: Props) {
         <StatCard label="Variables" value={analysis.stats.totalVariables.toLocaleString()} />
         <StatCard label="Unique import targets" value={stats.uniqueModules.toLocaleString()} />
         <StatCard label="Graph edges" value={analysis.graph.edges.length.toLocaleString()} />
-        <StatCard label="Commits (git)" value="n/a" hint="Clone metadata not loaded" />
-        <StatCard label="Avg commit size" value="n/a" hint="Requires git integration" />
+        <StatCard label="Avg commit size" value="n/a" hint="Requires git diff stats" />
         <StatCard label="Static errors" value="n/a" hint="Use your editor or CI linter" />
       </section>
 

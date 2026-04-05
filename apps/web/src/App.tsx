@@ -9,8 +9,8 @@ export default function App() {
 
   if (settingsOpen) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-200">
-        <div className="border-b border-zinc-800 bg-zinc-900 px-4 py-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950 text-zinc-200">
+        <div className="shrink-0 border-b border-zinc-800 bg-zinc-900 px-4 py-2">
           <button
             type="button"
             onClick={() => setSettingsOpen(false)}
@@ -19,10 +19,16 @@ export default function App() {
             ← Back to IDE
           </button>
         </div>
-        <SettingsPage />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SettingsPage />
+        </div>
       </div>
     );
   }
 
-  return <SpyderIDE onOpenSettings={() => setSettingsOpen(true)} />;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <SpyderIDE onOpenSettings={() => setSettingsOpen(true)} />
+    </div>
+  );
 }

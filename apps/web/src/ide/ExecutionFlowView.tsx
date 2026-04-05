@@ -1,6 +1,8 @@
 import type { FunctionEntity, ProjectAnalysis } from "@openmap/shared";
 import { useEffect, useMemo, useState } from "react";
 import { buildFunctionExecutionTrace } from "../lib/buildFunctionExecutionTrace.js";
+import { pickEntryFunctions } from "../lib/pickEntryFunctions.js";
+import { InternGuidedWalkthrough } from "./InternGuidedWalkthrough.js";
 import { useProjectStore } from "../store/useProjectStore.js";
 
 type Props = {
@@ -8,28 +10,6 @@ type Props = {
 };
 
 const MAX_NODES = 120;
-
-function pickEntryFunctions(analysis: ProjectAnalysis): FunctionEntity[] {
-  const entryPaths = new Set(
-    analysis.entryPoints.map((id) => analysis.files[id]?.path).filter(Boolean) as string[],
-  );
-  const entryFns = Object.values(analysis.functions)
-    .filter((f) => entryPaths.has(f.location.file))
-    .sort((a, b) => a.location.startLine - b.location.startLine);
-
-  const seeds = entryFns.filter((f) => {
-    const n = f.name.toLowerCase();
-    return (
-      n === "main" ||
-      n === "createapp" ||
-      n === "bootstrap" ||
-      f.isExported ||
-      f.location.file.match(/index\.(js|ts|tsx|mjs|cjs)$/i) !== null ||
-      f.location.file.match(/app\.(py|js|ts)$/i) !== null
-    );
-  });
-  return seeds.length ? seeds : entryFns;
-}
 
 /**
  * Breadth-first expansion along `calls` edges: each row is one “wave” of callees (better than a single greedy chain).
@@ -109,8 +89,10 @@ export function ExecutionFlowView({ analysis }: Props) {
   return (
     <div className="h-full overflow-y-auto p-4 text-vsc-fg">
       <p className="text-[12px] leading-relaxed text-vsc-muted">
-        <strong className="text-vsc-heading">Run order</strong> shows how execution could spread from an entry: each
-        numbered wave lists functions called by the previous wave (static call graph — runtime may differ).
+        <strong className="text-vsc-heading">Run order</strong> — pick an entry below. The{" "}
+        <strong className="text-vsc-heading">Guided walkthrough</strong> reads like a senior dev onboarding an intern
+        (open this file, then follow each call). Waves are the raw breadth-first map; the trace card is the compact
+        technical view.
       </p>
 
       <div className="mt-4 space-y-2">
@@ -147,6 +129,13 @@ export function ExecutionFlowView({ analysis }: Props) {
       ) : (
         <p className="mt-3 text-[11px] text-vsc-muted">No functions in analysis.</p>
       )}
+
+      <InternGuidedWalkthrough
+        analysis={analysis}
+        start={start}
+        openCodeViewer={openCodeViewer}
+        selectEntity={selectEntity}
+      />
 
       {trace ? (
         <section className="mt-6 rounded-lg border border-vsc-border bg-vsc-sideBar/50 p-4">
